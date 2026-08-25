@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Monitor de Ruído - Condomínio</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      background: #f3f4f6;
+      color: #172033;
+    }
+    .container {
+      width: min(900px, 94%);
+      margin: 30px auto;
+    }
+    .card {
+      background: white;
+      border-radius: 18px;
+      padding: 28px;
+      box-shadow: 0 8px 30px rgba(0,0,0,.08);
+      margin-bottom: 18px;
+    }
+    h1 { margin: 0 0 8px; font-size: 30px; }
+    .subtitle { color: #667085; margin-top: 0; }
+    .clock {
+      font-size: 22px;
+      font-weight: bold;
+      text-align: center;
+      margin: 18px 0;
+    }
+    .period {
+      text-align: center;
+      background: #eef2ff;
+      border-radius: 12px;
+      padding: 12px;
+      font-weight: bold;
+    }
+    .meter {
+      text-align: center;
+      padding: 25px 0;
+    }
+    .db {
+      font-size: 76px;
+      font-weight: 800;
+      line-height: 1;
+      margin: 10px 0;
+    }
+    .unit { font-size: 24px; color: #667085; }
+    .bar {
+      height: 28px;
+      background: #e5e7eb;
+      border-radius: 20px;
+      overflow: hidden;
+      margin: 25px 0 10px;
+    }
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      transition: width .15s ease;
+    }
+    .status {
+      border-radius: 14px;
+      padding: 18px;
+      text-align: center;
+      font-size: 21px;
+      font-weight: bold;
+      margin-top: 18px;
+    }
+    .waiting { background: #eef2f7; color: #475467; }
+    .ok { background: #dcfce7; color: #166534; }
+    .warning { background: #fee2e2; color: #991b1b; }
+    button {
+      border: 0;
+      border-radius: 12px;
+      padding: 14px 20px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      background: #172033;
+      color: white;
+      margin: 5px;
+    }
+    button:hover { opacity: .9; }
+    button.stop { background: #b42318; }
+    .buttons { text-align: center; margin-top: 15px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td {
+      padding: 12px;
+      border-bottom: 1px solid #eaecf0;
+      text-align: left;
+    }
+    th { color: #475467; }
+    .note {
+      font-size: 14px;
+      line-height: 1.55;
+      color: #667085;
+    }
+    .alert-box {
+      background: #fffaeb;
+      border: 1px solid #fedf89;
+      color: #7a2e0b;
+      padding: 14px;
+      border-radius: 12px;
+      margin-top: 18px;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .record {
+      width: 100%;
+      margin-top: 15px;
+      font-size: 14px;
+    }
+    .record th, .record td { padding: 8px; }
+    @media (max-width: 600px) {
+      .card { padding: 20px; }
+      .db { font-size: 60px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1>🔊 Monitor de Ruído</h1>
+      <p class="subtitle">Monitoramento sonoro do condomínio</p>
+
+      <div class="clock" id="clock">--:--:--</div>
+      <div class="period" id="period">Calculando período...</div>
+
+      <div class="meter">
+        <div class="db" id="dbValue">--</div>
+        <div class="unit">dB estimados</div>
+
+        <div class="bar">
+          <div class="bar-fill" id="barFill"></div>
+        </div>
+
+        <div id="status" class="status waiting">
+          Inicie o monitoramento para utilizar o microfone.
+        </div>
+      </div>
+
+      <div class="buttons">
+        <button id="startBtn">🎙️ Iniciar medição</button>
+        <button id="stopBtn" class="stop" disabled>⏹️ Parar</button>
+      </div>
+
+      <div class="alert-box">
+        <strong>Importante:</strong> o navegador não fornece uma medição de dB SPL
+        calibrada por padrão. O valor apresentado é uma estimativa baseada no sinal
+        captado pelo microfone e não substitui um decibelímetro profissional.
+        Para uso como registro formal ou comprovação de infração, utilize equipamento
+        adequado e observe a legislação aplicável.
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Limites configurados</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Horário</th>
+            <th>Limite</th>
+            <th>Situação</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>07:00 – 17:59</td><td>65 dB</td><td>Barulho excessivo acima de 65 dB</td></tr>
+          <tr><td>18:00 – 21:59</td><td>60 dB</td><td>Barulho excessivo acima de 60 dB</td></tr>
+          <tr><td>22:00 – 06:59</td><td>50 dB</td><td>Barulho excessivo acima de 50 dB</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>Registros da medição</h2>
+      <p class="note">O sistema registra apenas eventos em que o nível estimado ultrapassa o limite do período.</p>
+      <table class="record">
+        <thead>
+          <tr>
+            <th>Data</th>
+            <th>Horário</th>
+            <th>Nível</th>
+            <th>Limite</th>
+          </tr>
+        </thead>
+        <tbody id="logBody">
+          <tr><td colspan="4">Nenhum evento registrado.</td></tr>
+        </tbody>
+      </table>
+      <div class="buttons">
+        <button id="clearBtn">🗑️ Limpar registros</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+let audioContext = null;
+let analyser = null;
+let microphone = null;
+let animationId = null;
+let running = false;
+let lastAlertTime = 0;
+let events = JSON.parse(localStorage.getItem("noiseEvents") || "[]");
+
+const clockEl = document.getElementById("clock");
+const periodEl = document.getElementById("period");
+const dbEl = document.getElementById("dbValue");
+const barFill = document.getElementById("barFill");
+const statusEl = document.getElementById("status");
+const startBtn = document.getElementById("startBtn");
+const stopBtn = document.getElementById("stopBtn");
+const logBody = document.getElementById("logBody");
+
+function getPeriod() {
+  const now = new Date();
+  const minutes = now.getHours() * 60 + now.getMinutes();
+
+  if (minutes >= 7 * 60 && minutes < 18 * 60) {
+    return { name: "Período diurno", limit: 65 };
+  }
+
+  if (minutes >= 18 * 60 && minutes < 22 * 60) {
+    return { name: "Período noturno inicial", limit: 60 };
+  }
+
+  return { name: "Período noturno", limit: 50 };
+}
+
+function updateClock() {
+  const now = new Date();
+  clockEl.textContent = now.toLocaleTimeString("pt-BR");
+  const p = getPeriod();
+  periodEl.textContent = `${p.name} • Limite atual: ${p.limit} dB`;
+}
+
+setInterval(updateClock, 1000);
+updateClock();
+
+function renderLogs() {
+  if (!events.length) {
+    logBody.innerHTML = '<tr><td colspan="4">Nenhum evento registrado.</td></tr>';
+    return;
+  }
+
+  logBody.innerHTML = events.slice().reverse().map(e => `
+    <tr>
+      <td>${e.date}</td>
+      <td>${e.time}</td>
+      <td><strong>${e.db} dB</strong></td>
+      <td>${e.limit} dB</td>
+    </tr>
+  `).join("");
+}
+
+function registerEvent(db, limit) {
+  const now = new Date();
+  events.push({
+    date: now.toLocaleDateString("pt-BR"),
+    time: now.toLocaleTimeString("pt-BR"),
+    db,
+    limit
+  });
+
+  if (events.length > 100) events = events.slice(-100);
+  localStorage.setItem("noiseEvents", JSON.stringify(events));
+  renderLogs();
+}
+
+function calculateEstimatedDb(data) {
+  let sum = 0;
+
+  for (let i = 0; i < data.length; i++) {
+    const normalized = (data[i] - 128) / 128;
+    sum += normalized * normalized;
+  }
+
+  const rms = Math.sqrt(sum / data.length);
+
+  // Escala de estimativa para visualização.
+  // NÃO representa dB SPL calibrado.
+  const db = 20 * Math.log10(Math.max(rms, 0.00001)) + 90;
+
+  return Math.max(0, Math.min(120, db));
+}
+
+function updateMeter() {
+  if (!running) return;
+
+  const data = new Uint8Array(analyser.fftSize);
+  analyser.getByteTimeDomainData(data);
+
+  const db = calculateEstimatedDb(data);
+  const rounded = Math.round(db);
+  const period = getPeriod();
+  const excessive = db > period.limit;
+
+  dbEl.textContent = rounded;
+  barFill.style.width = Math.min(100, (db / 100) * 100) + "%";
+
+  if (excessive) {
+    statusEl.className = "status warning";
+    statusEl.textContent = `⚠️ BARULHO EXCESSIVO — acima do limite de ${period.limit} dB`;
+
+    const now = Date.now();
+    if (now - lastAlertTime > 10000) {
+      registerEvent(rounded, period.limit);
+      lastAlertTime = now;
+    }
+  } else {
+    statusEl.className = "status ok";
+    statusEl.textContent = `✅ Nível dentro do limite de ${period.limit} dB`;
+  }
+
+  animationId = requestAnimationFrame(updateMeter);
+}
+
+async function startMeasurement() {
+  try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      alert("Seu navegador não permite acesso ao microfone nesta página. Use HTTPS ou localhost.");
+      return;
+    }
+
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        echoCancellation: false,
+        autoGainControl: false,
+        noiseSuppression: false
+      }
+    });
+
+    audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    analyser = audioContext.createAnalyser();
+    analyser.fftSize = 2048;
+    analyser.smoothingTimeConstant = 0.15;
+
+    microphone = audioContext.createMediaStreamSource(stream);
+    microphone.connect(analyser);
+
+    running = true;
+    startBtn.disabled = true;
+    stopBtn.disabled = false;
+    statusEl.className = "status ok";
+    statusEl.textContent = "🎙️ Microfone ativo. Medição em andamento.";
+
+    updateMeter();
+  } catch (error) {
+    alert("Não foi possível acessar o microfone. Verifique a permissão do navegador.");
+    console.error(error);
+  }
+}
+
+function stopMeasurement() {
+  running = false;
+  cancelAnimationFrame(animationId);
+
+  if (microphone && microphone.mediaStream) {
+    microphone.mediaStream.getTracks().forEach(track => track.stop());
+  }
+
+  if (audioContext) {
+    audioContext.close();
+  }
+
+  microphone = null;
+  analyser = null;
+  audioContext = null;
+
+  startBtn.disabled = false;
+  stopBtn.disabled = true;
+  dbEl.textContent = "--";
+  barFill.style.width = "0%";
+  statusEl.className = "status waiting";
+  statusEl.textContent = "Medição parada.";
+}
+
+startBtn.addEventListener("click", startMeasurement);
+stopBtn.addEventListener("click", stopMeasurement);
+
+document.getElementById("clearBtn").addEventListener("click", () => {
+  if (confirm("Deseja apagar todos os registros?")) {
+    events = [];
+    localStorage.removeItem("noiseEvents");
+    renderLogs();
+  }
+});
+
+renderLogs();
+</script>
+</body>
+</html>
